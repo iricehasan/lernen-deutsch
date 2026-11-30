@@ -28,7 +28,9 @@ Austrian/Swiss-only words (*Semmel, Velo, Matura …*) are tagged `regional` and
 | FSRS | **on** | better scheduling |
 | Bury new/review siblings | **on** | the DE→EN and EN→DE cards of one word won't show on the same day |
 
-At 20 new cards a day, A1+A2 takes about 2.5 months, and the full deck takes about 5 months.
+Note: "new cards/day" counts **cards**, and every word has 2 cards (DE→EN and EN→DE).
+So 20 new cards/day ≈ 10 new words/day: A1 ≈ 2.5 months, A1+A2 ≈ 4.5 months, the full deck ≈ 10 months.
+At 40 new cards/day (≈ 20 words), the full deck takes about 5 months.
 If A1 feels easy, study the A1 deck at 40–50 new/day, or select the obvious words in the Browser and **Suspend** them.
 
 ## Two card types

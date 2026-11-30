@@ -1,0 +1,1008 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wortreise</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* Layout: one column — HUD strip, pixel screen (3:2) with overlays, touch pad underneath. Single deliberate night-train look. */
+:root {
+  --bg: #0f1a22;
+  --panel: #1b2a35;
+  --panel-2: #243745;
+  --line: #3a5160;
+  --ink: #e9efe6;
+  --muted: #93a7ab;
+  --ticket: #f2c14e;
+  --good: #6cc18a;
+  --bad: #e06a5a;
+  --der: #6aa6e0;
+  --die: #e57c86;
+  --das: #6fc794;
+  --f-pixel: "Pixelify Sans", ui-monospace, "SF Mono", Menlo, monospace;
+  --f-body: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+html, body { background: var(--bg); color: var(--ink); }
+[hidden] { display: none !important; }
+body { margin: 0; }
+body { font-family: var(--f-body); font-size: 16px; line-height: 1.45; }
+.wrap { max-width: 760px; margin: 0 auto; padding-block: 14px 28px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 10px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+h1 { font-family: var(--f-pixel); font-weight: 600; font-size: 1.6rem; margin: 0; letter-spacing: .02em; color: var(--ticket); }
+.route { font-family: var(--f-pixel); font-size: .9rem; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.route span.on { color: var(--ink); }
+.route span.here { color: var(--ticket); text-decoration: underline; text-underline-offset: 3px; }
+.tools { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.tbtn { font-family: var(--f-pixel); font-size: .85rem; background: var(--panel); border: 2px solid var(--line); color: var(--ink); padding: 4px 9px; border-radius: 0; }
+.tbtn[aria-pressed="false"] { color: var(--muted); }
+.tbtn:hover { border-color: var(--ticket); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--ticket); outline-offset: 2px; }
+
+.hud { display: flex; flex-wrap: wrap; gap: 6px 16px; font-family: var(--f-pixel); font-size: .95rem; background: var(--panel); border: 2px solid var(--line); padding: 6px 10px; font-variant-numeric: tabular-nums; }
+.hud .k { color: var(--muted); margin-right: 4px; }
+.hud small, .gl { color: var(--muted); font-family: var(--f-body); font-size: .72rem; }
+.hearts { color: var(--bad); letter-spacing: 1px; }
+.hearts .gone { color: var(--line); }
+.xpbar { display: inline-block; width: 70px; height: 8px; background: var(--bg); border: 1px solid var(--line); vertical-align: middle; margin-left: 4px; }
+.xpbar i { display: block; height: 100%; background: var(--ticket); }
+
+.screen { position: relative; width: 100%; aspect-ratio: 3 / 2; max-width: 100%; border: 3px solid var(--line); background: #000; overflow: hidden; }
+canvas#game { width: 100%; height: 100%; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+
+.battle { position: absolute; inset: 0; background: radial-gradient(circle at 50% 38%, #2c4554 0%, #13212b 70%); display: grid; place-items: start center; padding-top: 6%; }
+.battle canvas { width: 26%; aspect-ratio: 1; image-rendering: pixelated; }
+.battle .tag { font-family: var(--f-pixel); color: var(--muted); font-size: .85rem; margin-top: 2px; }
+
+.dlg { position: absolute; left: 2%; right: 2%; bottom: 3%; max-height: 92%; overflow-y: auto; background: var(--panel); border: 3px solid var(--ink); box-shadow: 0 0 0 3px var(--panel), 0 6px 0 3px rgba(0,0,0,.35); padding: 10px 14px 12px; display: grid; gap: 6px; }
+.dlg .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.dlg .who { font-family: var(--f-pixel); color: var(--ticket); font-size: .95rem; }
+.dlg .who .gl { font-family: var(--f-pixel); }
+.enbtn { font-family: var(--f-pixel); font-size: .8rem; background: var(--panel-2); border: 2px solid var(--line); padding: 0 6px; color: var(--muted); }
+.dlg .txt { font-size: 1.12rem; text-wrap: pretty; }
+.dlg .txt b, .dlg .sub b { color: var(--ticket); font-weight: 700; }
+.dlg .sub { color: var(--muted); font-size: .92rem; }
+.dlg .sub .lang { font-family: var(--f-pixel); font-size: .72rem; border: 1px solid var(--line); padding: 0 4px; margin-right: 6px; vertical-align: 1px; }
+.dlg .card { background: var(--bg); border: 2px solid var(--line); padding: 6px 10px; font-size: .95rem; display: grid; gap: 2px; }
+.dlg .card .ex { color: var(--muted); font-style: italic; }
+.replay { justify-self: start; }
+.namebox { display: flex; gap: 8px; flex-wrap: wrap; }
+.namebox input { flex: 1; min-width: 0; background: var(--bg); border: 2px solid var(--line); color: var(--ink); padding: 6px 10px; font: inherit; font-size: 1.05rem; }
+.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.opts button { text-align: left; background: var(--panel-2); border: 2px solid var(--line); padding: 7px 10px; font-size: 1rem; min-width: 0; overflow-wrap: anywhere; }
+.opts button .n { font-family: var(--f-pixel); color: var(--muted); margin-right: 6px; }
+.opts button .gl { margin-left: 6px; }
+.opts button:hover:not(:disabled) { border-color: var(--ticket); }
+.opts button.ok { border-color: var(--good); background: color-mix(in srgb, var(--good) 22%, var(--panel-2)); }
+.opts button.no { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 22%, var(--panel-2)); }
+.opts button:disabled { cursor: default; }
+.more { justify-self: end; font-family: var(--f-pixel); color: var(--ticket); font-size: .85rem; background: none; border: 0; padding: 0; animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .35; } }
+
+.fade { position: absolute; inset: 0; background: var(--bg); display: grid; place-items: center; text-align: center; font-family: var(--f-pixel); }
+.ticket { background: var(--ticket); color: #1b1b1b; padding: 14px 22px; border: 3px dashed #1b1b1b; display: grid; gap: 4px; }
+.ticket .big { font-size: 1.6rem; font-weight: 600; }
+
+.book { position: absolute; inset: 0; background: var(--bg); display: grid; grid-template-rows: auto auto 1fr; padding: 10px 12px; gap: 8px; }
+.book .top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.book h2 { font-family: var(--f-pixel); margin: 0; font-size: 1.15rem; color: var(--ticket); }
+.book input { flex: 1; min-width: 120px; background: var(--panel); border: 2px solid var(--line); color: var(--ink); padding: 4px 8px; font: inherit; }
+.book .stats { color: var(--muted); font-size: .85rem; font-family: var(--f-pixel); }
+.book ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: grid; gap: 4px; align-content: start; }
+.book li { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center; background: var(--panel); padding: 4px 8px; min-width: 0; }
+.book li .w { font-weight: 700; overflow-wrap: anywhere; }
+.book li .e { color: var(--muted); font-size: .88rem; overflow-wrap: anywhere; }
+.chip { width: 10px; height: 10px; background: var(--line); }
+.chip.der { background: var(--der); } .chip.die { background: var(--die); } .chip.das { background: var(--das); }
+.pips { font-family: var(--f-pixel); color: var(--ticket); font-size: .8rem; letter-spacing: 1px; }
+.pips .off { color: var(--line); }
+.say { background: none; border: 2px solid var(--line); color: var(--ink); padding: 0 6px; font-family: var(--f-pixel); }
+
+.pad { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; user-select: none; -webkit-user-select: none; touch-action: none; }
+.dpad { display: grid; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 52px); gap: 4px; }
+.dpad button, .abtn { background: var(--panel); border: 2px solid var(--line); font-family: var(--f-pixel); font-size: 1.2rem; touch-action: none; }
+.dpad button:active, .abtn:active { background: var(--panel-2); border-color: var(--ticket); }
+.abtn { width: 76px; height: 76px; border-radius: 50%; color: var(--ticket); }
+.keys { font-size: .85rem; color: var(--muted); text-align: center; }
+.keys kbd { font-family: var(--f-pixel); background: var(--panel); border: 1px solid var(--line); padding: 0 5px; color: var(--ink); }
+.err { padding: 24px; color: var(--bad); }
+@media (max-width: 520px) {
+  .opts { grid-template-columns: 1fr; }
+  .dlg .txt { font-size: 1rem; }
+  .dlg { padding: 8px 10px; }
+  .keys { display: none; }
+  .pad { grid-template-columns: auto auto; justify-content: space-between; }
+}
+@media (prefers-reduced-motion: reduce) { .more { animation: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Wortreise</h1>
+    <div class="route" id="route"></div>
+    <div class="tools">
+      <button class="tbtn" id="bBook">Wörterbuch</button>
+      <button class="tbtn" id="bHint" aria-pressed="false" title="Always show the English translation">Immer EN</button>
+      <button class="tbtn" id="bTts" aria-pressed="true">Audio</button>
+    </div>
+  </header>
+  <div class="hud" id="hud"></div>
+  <div class="screen" id="screen">
+    <canvas id="game" width="240" height="160"></canvas>
+    <div class="battle" id="battle" hidden><canvas id="ghost" width="32" height="32"></canvas><div class="tag" id="ghostTag">Wortgeist</div></div>
+    <div class="fade" id="fade" hidden></div>
+    <div class="book" id="book" hidden>
+      <div class="top"><h2 id="bookTitle">Wörterbuch</h2><input id="q" placeholder="Suchen… / search" autocomplete="off"><button class="tbtn" id="bClose">Schließen</button></div>
+      <div class="stats" id="bstats"></div>
+      <ul id="blist"></ul>
+    </div>
+    <div class="dlg" id="dlg" hidden role="dialog" aria-live="polite">
+      <div class="head"><div class="who" id="who"></div><button class="enbtn" id="enbtn" hidden title="Show English (H)">EN ?</button></div>
+      <div class="txt" id="txt"></div>
+      <div class="sub" id="sub"></div>
+      <div id="extra"></div>
+      <div class="opts" id="opts"></div>
+      <button class="more" id="more">weiter ▸</button>
+    </div>
+  </div>
+  <div class="pad" id="pad">
+    <div class="dpad">
+      <span></span><button data-d="up" aria-label="up">▲</button><span></span>
+      <button data-d="left" aria-label="left">◀</button><span></span><button data-d="right" aria-label="right">▶</button>
+      <span></span><button data-d="down" aria-label="down">▼</button><span></span>
+    </div>
+    <div class="keys">Walk <kbd>←↑↓→</kbd>/<kbd>WASD</kbd> · Talk / next <kbd>Space</kbd> · Answer <kbd>1</kbd>–<kbd>4</kbd> · Dictionary <kbd>B</kbd> · English <kbd>H</kbd></div>
+    <button class="abtn" id="abtn" aria-label="talk">A</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- world data
+// Language ramp: town 0 speaks English first (German underneath), town 1 German first (English underneath),
+// towns 2–3 German only (English on request). Task types also get harder from town to town.
+const TOWNS = [
+  { id: "hamburg", name: "Hamburg", lv: ["A1"], roof: "#a8473b", start: [8, 4], need: 20,
+    starter: ["hallo","ja","nein","danke","bitte","der Mann","die Frau","das Kind","gut","groß","klein","das Haus","gehen","kommen","das Wasser","der Kaffee","essen","trinken","das Brot","der Zug","der Bahnhof","das Schiff","der Hafen","heute","neu","alt","die Stadt","die Straße","machen","wohnen","heißen","sprechen","lernen","das Auto","der Freund","die Mutter","der Vater","das Buch","die Schule","der Name","schön","kalt","der Apfel","der Tisch","die Fahrkarte","das Zimmer","sehen","schlafen","die Milch"],
+    sign: "Willkommen in Hamburg!", signEn: "Welcome to Hamburg!",
+    map: [
+"########################",
+"#....RRRR.....,..~~~~~~#",
+"#....WWIW.....,..~~~~~~#",
+"#.f.....,.....,..~~~~~~#",
+"#.......,,,,,,,,.~~~~~~#",
+"#..\"\"\"\".,.....,..~~~~~~#",
+"#.\"\"\"\"\".,.f...,..~~~~~~#",
+"#.\"\"\"\"\".,.....,...~~~~~#",
+"#..\"\"...,..RRRR,..~~~~~#",
+"#.......,..WWDW,..~~~~~#",
+"#.##....,......,..~~~~~#",
+"#.##.,,,,,,,,,,,,..~~~~#",
+"#....,..\"\"\"\"\"...,..~~~~#",
+"#.f..,.\"\"\"\"\"\"\"..,..~~~~#",
+"#....,..\"\"\"\"\".TT,s.~~~~#",
+"########################"],
+    npcs: [
+      { x: 16, y: 7, name: "Jan", role: "Fischer", roleEn: "fisherman", type: "meaning", shirt: "#2f5d8a", hair: "#d9c27a",
+        intro: "Was ist das auf Englisch?", introEn: "What's this in English?" },
+      { x: 9, y: 6, name: "Lena", role: "Kiosk", roleEn: "kiosk", type: "article", shirt: "#c0563f", hair: "#5a3a26",
+        intro: "Der, die oder das?", introEn: "Der, die or das?" },
+      { x: 12, y: 10, name: "Herr Demir", role: "Nachbar", roleEn: "neighbour", type: "reverse", shirt: "#7a6a3a", hair: "#2b2b2b",
+        intro: "Was ist das auf Deutsch?", introEn: "What's this in German?" },
+      { x: 4, y: 9, name: "Oma Frieda", role: "Oma", roleEn: "grandma", type: "listen", shirt: "#8a5a8a", hair: "#e8e8e8",
+        intro: "Hör gut zu!", introEn: "Listen carefully!" } ] },
+  { id: "koeln", name: "Köln", lv: ["A1", "A2"], roof: "#7b5a8e", start: [9, 7], need: 25,
+    sign: "Köln am Rhein. Über die Brücken kommst du auf die andere Seite.", signEn: "Cologne on the Rhine. Cross the bridges to reach the other side.",
+    map: [
+"########################",
+"#.CCC..,......~~...\"\"\"\"#",
+"#.CCC..,......~~..\"\"\"\"\"#",
+"#..,,,,,......~~...\"\"\"\"#",
+"#..,....RRRR..~~.......#",
+"#..,....WIWW..~~..RRR..#",
+"#..,.....,....~~..WDW..#",
+"#..,,,,,,,,,,,==,,,,,,.#",
+"#.f.......,...~~....,..#",
+"#.\"\"\".....,...~~....,..#",
+"#\"\"\"\"\".RRR,...~~..f.,..#",
+"#.\"\"\".,WDW,...~~....,..#",
+"#.....,,,,,...~~.TT.,s.#",
+"#.........,...~~....,..#",
+"#.##......,,,,==,,,,,..#",
+"########################"],
+    npcs: [
+      { x: 5, y: 8, name: "Tim", role: "Karneval", roleEn: "carnival fan", type: "cloze", shirt: "#d14b4b", hair: "#e0b040",
+        intro: "Alaaf! Ich bin Tim. Welches Wort fehlt im Satz?", introEn: "Alaaf! I'm Tim. Which word is missing from the sentence?" },
+      { x: 12, y: 6, name: "Sophie", role: "Bäckerin", roleEn: "baker", type: "plural", shirt: "#e0e0d0", hair: "#9a5a2a",
+        intro: "Ein Brötchen, zwei Brötchen… Kennst du den Plural?", introEn: "One bread roll, two bread rolls… Do you know the plural?" },
+      { x: 19, y: 9, name: "Ali", role: "Student", roleEn: "student", type: "meaning", shirt: "#3f8a6a", hair: "#1f1f1f",
+        intro: "Ich lerne für meine Prüfung. Was bedeuten diese Wörter?", introEn: "I'm studying for my exam. What do these words mean?" },
+      { x: 4, y: 13, name: "Frau Becker", role: "Lehrerin", roleEn: "teacher", type: "article", shirt: "#4a5aa0", hair: "#b0b0b0",
+        intro: "Ich bin Lehrerin. Artikel sind wichtig! Der, die oder das?", introEn: "I'm a teacher. Articles are important! Der, die or das?" } ] },
+  { id: "berlin", name: "Berlin", lv: ["A2"], roof: "#4e6b8c", start: [8, 4], need: 30,
+    sign: "Berlin! Die Spree fließt mitten durch die Stadt.", signEn: "Berlin! The Spree flows right through the city.",
+    map: [
+"########################",
+"#.RRRR..,......RRRR....#",
+"#.WWIW..,......WWDW..f.#",
+"#.......,..............#",
+"#,,,,,,,,,,,,,,,,,,,,,.#",
+"#..\"\"\"..,..MM..,..\"\"\"\".#",
+"#.\"\"\"\"\".,..MM..,.\"\"\"\"\".#",
+"#..\"\"\"..,......,..\"\"\"\".#",
+"#~~~~~~~=~~~~~~=~~~~~~~#",
+"#.......,......,.......#",
+"#.RRR...,,,,,,,,...RRR.#",
+"#.WDW...,..f...,...WDW.#",
+"#.......,......,.......#",
+"#.f..\"\".,..TT..,.s..##.#",
+"#..\"\"\"\"..,,,,,,,.......#",
+"########################"],
+    npcs: [
+      { x: 13, y: 6, name: "Mia", role: "DJ", roleEn: "DJ", type: "reverse", shirt: "#2a2a2a", hair: "#d04fa0",
+        intro: "Hey! Ich lege heute Abend auf. Sag mir die deutschen Wörter!", introEn: "Hey! I'm DJing tonight. Tell me the German words!" },
+      { x: 9, y: 9, name: "Kurt", role: "Busfahrer", roleEn: "bus driver", type: "perfekt", shirt: "#d0b030", hair: "#6a4a2a",
+        intro: "Ich bin heute schon hundert Kilometer gefahren. Haben oder sein?", introEn: "I've already driven a hundred kilometres today. Haben or sein?" },
+      { x: 20, y: 12, name: "Ayşe", role: "Späti", roleEn: "corner shop", type: "plural", shirt: "#3a8aa0", hair: "#2a1a10",
+        intro: "Ein Getränk, zwei Getränke! Hier zählen wir alles im Plural.", introEn: "One drink, two drinks! Here we count everything in the plural." },
+      { x: 4, y: 12, name: "Noah", role: "Tourist", roleEn: "tourist", type: "cloze", shirt: "#6aa04a", hair: "#c08040",
+        intro: "Ich lese einen Stadtführer, aber mir fehlen Wörter. Hilfst du mir?", introEn: "I'm reading a city guide but words are missing. Can you help?" } ] },
+  { id: "muenchen", name: "München", lv: ["B1"], roof: "#3f7a5b", start: [8, 5], need: 35,
+    sign: "München vor den Alpen. Hier warten die B1-Wörter.", signEn: "Munich in front of the Alps. The B1 words are waiting here.",
+    map: [
+"########################",
+"#^^^^^^^^^^^^^^^^^^^^^^#",
+"#^^^^\"\"\"\"^^^^^^^\"\"\"\"^^^#",
+"#^^.\"\"\"\"\"\".....\"\"\"\"\".^^#",
+"#...\"\"\"\"\"\",,,,,\"\"\"\"\"...#",
+"#.......,,....,,.......#",
+"#.RRRR..,..~~..,..RRRR.#",
+"#.WWIW..,..~~..,..WWDW.#",
+"#.......,..~~..,.......#",
+"#.f.....,,,==,,,.....f.#",
+"#..........~~..........#",
+"#.RRR..bb..~~..bb..\"\"\".#",
+"#.WDW..bb..~~..bb.\"\"\"\".#",
+"#..........~~....s.\"\"\".#",
+"#.TT,,,,,,,==,,,,,,,,..#",
+"########################"],
+    npcs: [
+      { x: 12, y: 5, name: "Sepp", role: "Bergführer", roleEn: "mountain guide", type: "meaning", shirt: "#5a7a3a", hair: "#7a5a3a",
+        intro: "Servus! Auf dem Berg braucht man gute Wörter. Weißt du, was das heißt?", introEn: "Hi! On the mountain you need good words. Do you know what this means?" },
+      { x: 9, y: 12, name: "Vroni", role: "Kellnerin", roleEn: "waitress", type: "perfekt", shirt: "#3a6aa0", hair: "#d0a050",
+        intro: "Grüß Gott! Was ist heute passiert? Erzähl mal, aber im Perfekt!", introEn: "Hello! What happened today? Tell me, but in the Perfekt!" },
+      { x: 19, y: 8, name: "Frau Huber", role: "Professorin", roleEn: "professor", type: "cloze", shirt: "#6a3a3a", hair: "#4a4a4a",
+        intro: "Willkommen an der Uni. Ergänzen Sie bitte die Sätze.", introEn: "Welcome to the university. Please complete the sentences." },
+      { x: 5, y: 10, name: "Emre", role: "Kursteilnehmer", roleEn: "classmate", type: "plural", shirt: "#a05a2a", hair: "#1a1a1a",
+        intro: "Ich mache gerade B1 wie du! Lass uns Pluralformen üben.", introEn: "I'm doing B1 just like you! Let's practise plurals." } ] }
+];
+const WALK = new Set([".", ",", "\"", "f", "="]);
+const STAMPS_NEEDED = 4, WINDOW = 4; // WINDOW = how many not-yet-learned words are active at once
+const INTERVAL = [0, 60e3, 10 * 60e3, 864e5, 3 * 864e5, 8 * 864e5]; // review boxes 1–5
+const SAVE_KEY = "wortreise-v1";
+
+// One-time tips: one short line each. [German, English]
+const TIPS = {
+  new: ["Neues Wort!", "New word! Listen, then pick the meaning."],
+  noun: ["Nomen: groß + der/die/das.", "Nouns start with a capital letter and have <b>der</b>, <b>die</b> or <b>das</b>."],
+  verb: ["Verben enden meistens auf -en.", "Verbs usually end in <b>-en</b>."],
+  umlaut: ["ä ö ü ß", "<b>ö, ü</b> as in Turkish · <b>ä</b> like the e in “bed” · <b>ß</b> = ss"],
+  review: ["Wiederholung!", "An old word: quick review."],
+  heart: ["Falsch = −1 ♥", "Wrong = −1 ♥. Sleep at the inn (Gasthaus) to refill."],
+  npc: ["Siehst du das <b>!</b>?", "Someone has a <b>!</b>. Go and talk to them."],
+  station: ["Ab zum Bahnhof!", "Ready! Go to the station (Bahnhof)."],
+  t_article: ["Der, die oder das?", "Learn every noun with its article: <b>der</b> Zug, <b>die</b> Stadt, <b>das</b> Haus."],
+  t_plural: ["Plural: immer <b>die</b>.", "Plural = more than one. The article is always <b>die</b>."],
+  t_perfekt: ["Perfekt: haben/sein + Partizip", "Past: <b>habe</b> gemacht · movement → <b>bin</b> gegangen"],
+  town1: ["Ab jetzt: zuerst Deutsch.", "From here on: German first."],
+  town2: ["Englisch: Drück EN ?", "English is hidden now. Press <b>EN ?</b> for help."],
+};
+
+// First conversations. Each person greets you; you pick your answer.
+// {s: German, e: English} = they speak · {r: [[German, English], …], ok: index or "any"} = you answer
+const CHATS = {
+  "0-1": [{ s: "Hallo!", e: "Hello!" }, { r: [["Hallo!", "Hello!"], ["Tschüss!", "Bye!"]], ok: 0 },
+          { s: "Ich heiße Lena. Wie heißt du?", e: "My name is Lena. What's your name?" }, { r: [["Ich heiße {name}.", "My name is {name}."], ["Danke!", "Thank you!"]], ok: 0 },
+          { s: "Freut mich, {name}!", e: "Nice to meet you, {name}!" }],
+  "0-0": [{ s: "Moin!", e: "Hi! (Hamburg greeting)" }, { r: [["Moin!", "Hi!"], ["Danke!", "Thank you!"]], ok: 0 },
+          { s: "Ich bin Jan. Und du?", e: "I'm Jan. And you?" }, { r: [["Ich bin {name}.", "I'm {name}."], ["Ja.", "Yes."]], ok: 0 },
+          { s: "Woher kommst du?", e: "Where are you from?" }, { r: [["Ich komme aus der Türkei.", "I'm from Turkey."], ["Ich komme aus England.", "I'm from England."], ["Ich komme aus Spanien.", "I'm from Spain."], ["Ich komme aus Indien.", "I'm from India."]], ok: "any" },
+          { s: "Willkommen in Hamburg!", e: "Welcome to Hamburg!" }],
+  "0-2": [{ s: "Guten Tag!", e: "Good day!" }, { r: [["Guten Tag!", "Good day!"], ["Gute Nacht!", "Good night!"]], ok: 0 },
+          { s: "Wie geht es Ihnen?", e: "How are you? (polite)" }, { r: [["Gut, danke. Und Ihnen?", "Fine, thanks. And you?"], ["Ich heiße Gut.", "My name is Gut."]], ok: 0 },
+          { s: "Auch gut, danke!", e: "Fine too, thanks!" }],
+  "0-3": [{ s: "Guten Morgen!", e: "Good morning!" }, { r: [["Guten Morgen!", "Good morning!"], ["Guten Abend!", "Good evening!"]], ok: 0 },
+          { s: "Wie geht's?", e: "How are you?" }, { r: [["Sehr gut!", "Very good!"], ["Es geht.", "So-so."], ["Nicht so gut.", "Not so good."]], ok: "any" },
+          { s: "Tschüss, {name}!", e: "Bye, {name}!" }, { r: [["Tschüss!", "Bye!"], ["Hallo!", "Hello!"]], ok: 0 }],
+  "1-0": [{ s: "Hallo! Bist du neu hier?", e: "Hi! Are you new here?" }, { r: [["Ja, ich bin neu.", "Yes, I'm new."], ["Nein, danke.", "No, thanks."]], ok: 0 },
+          { s: "Wo wohnst du?", e: "Where do you live?" }, { r: [["Ich wohne in Köln.", "I live in Cologne."], ["Ich heiße Köln.", "My name is Cologne."]], ok: 0 },
+          { s: "Cool! Ich auch.", e: "Cool! Me too." }],
+  "1-1": [{ s: "Guten Morgen! Was möchten Sie?", e: "Good morning! What would you like?" }, { r: [["Ein Brötchen, bitte.", "A bread roll, please."], ["Ich bin ein Brötchen.", "I am a bread roll."]], ok: 0 },
+          { s: "Das kostet 50 Cent.", e: "That's 50 cents." }, { r: [["Hier, bitte.", "Here you are."], ["Gute Nacht!", "Good night!"]], ok: 0 },
+          { s: "Danke schön!", e: "Thank you!" }, { r: [["Bitte schön!", "You're welcome!"], ["Guten Morgen!", "Good morning!"]], ok: 0 }],
+  "1-2": [{ s: "Hi! Was machst du hier?", e: "Hi! What are you doing here?" }, { r: [["Ich lerne Deutsch.", "I'm learning German."], ["Ich esse Deutsch.", "I'm eating German."]], ok: 0 },
+          { s: "Super! Ich auch.", e: "Great! Me too." }],
+  "1-3": [{ s: "Guten Tag! Sprechen Sie Deutsch?", e: "Hello! Do you speak German?" }, { r: [["Ja, ein bisschen.", "Yes, a little."], ["Ja, ich heiße Deutsch.", "Yes, my name is German."]], ok: 0 },
+          { s: "Sehr gut!", e: "Very good!" }],
+  "2-0": [{ s: "Hey! Wie alt bist du?", e: "Hey! How old are you?" }, { r: [["Ich bin zwanzig.", "I'm twenty."], ["Ich bin dreißig.", "I'm thirty."], ["Das sage ich nicht!", "I'm not telling!"]], ok: "any" },
+          { s: "Haha, okay!", e: "Haha, okay!" }],
+  "2-1": [{ s: "Wohin fährst du?", e: "Where are you going?" }, { r: [["Zum Alexanderplatz.", "To Alexanderplatz."], ["Gestern.", "Yesterday."]], ok: 0 },
+          { s: "Steig ein!", e: "Get in!" }],
+  "2-2": [{ s: "Merhaba! Was darf's sein?", e: "Hello! What can I get you?" }, { r: [["Eine Cola, bitte.", "A cola, please."], ["Ich bin eine Cola.", "I am a cola."]], ok: 0 },
+          { s: "Zwei Euro.", e: "Two euros." }, { r: [["Hier, bitte.", "Here you are."], ["Tschüss!", "Bye!"]], ok: 0 }],
+  "2-3": [{ s: "Entschuldigung, wo ist der Bahnhof?", e: "Excuse me, where is the station?" }, { r: [["Da drüben, links.", "Over there, on the left."], ["Ich heiße Bahnhof.", "My name is Station."]], ok: 0 },
+          { s: "Danke!", e: "Thanks!" }, { r: [["Gern geschehen!", "You're welcome!"], ["Guten Morgen!", "Good morning!"]], ok: 0 }],
+  "3-0": [{ s: "Servus! Was hast du am Wochenende gemacht?", e: "Hi! What did you do at the weekend?" }, { r: [["Ich bin gewandert.", "I went hiking."], ["Ich wandere morgen.", "I'm hiking tomorrow."]], ok: 0 },
+          { s: "Super, ich auch!", e: "Great, me too!" }],
+  "3-1": [{ s: "Grüß Gott! Was möchten Sie trinken?", e: "Hello! What would you like to drink?" }, { r: [["Ein Wasser, bitte.", "A water, please."], ["Ein Bett, bitte.", "A bed, please."]], ok: 0 },
+          { s: "Gern!", e: "Sure!" }, { r: [["Ich möchte bitte zahlen.", "I'd like to pay, please."], ["Ich möchte bitte schlafen.", "I'd like to sleep, please."]], ok: 0 }],
+  "3-2": [{ s: "Warum lernen Sie Deutsch?", e: "Why are you learning German?" }, { r: [["Weil ich hier arbeiten möchte.", "Because I want to work here."], ["Weil ich hier studieren möchte.", "Because I want to study here."], ["Weil Deutsch schön ist.", "Because German is beautiful."]], ok: "any" },
+          { s: "Sehr gute Gründe!", e: "Very good reasons!" }],
+  "3-3": [{ s: "Wie lange lernst du schon Deutsch?", e: "How long have you been learning German?" }, { r: [["Seit einem Jahr.", "For a year."], ["Vor einem Jahr.", "A year ago."]], ok: 0 },
+          { s: "Ich auch! Viel Erfolg!", e: "Me too! Good luck!" }],
+};
+const WHO_EN = { Du: "you", Schaffnerin: "conductor", Gasthaus: "inn", Schild: "sign", "Neues Wort!": "new word", Wortgeist: "word ghost", Tipp: "tip", Prüfung: "exam", Wiederholung: "review" };
+
+// ---------------------------------------------------------------- state
+let WORDS = [];
+const fresh = () => ({ town: 0, unlocked: 1, x: 8, y: 4, face: "down", hearts: 5, xp: 0, stamps: {}, book: {}, tips: {}, met: {}, name: "", alwaysEn: false, tts: true, finished: false, seenIntro: false });
+let S = fresh();
+let mode = "load"; // load | walk | dialog | book
+const P = { px: 0, py: 0, moving: 0, fx: 0, fy: 0, tx: 0, ty: 0, safe: 0 };
+let frame = 0;
+
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+function load() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); if (s && typeof s === "object") return Object.assign(fresh(), s); } catch (e) {} return null; }
+
+const $ = (s) => document.querySelector(s);
+const rnd = (n) => Math.floor(Math.random() * n);
+const pick = (a) => a[rnd(a.length)];
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const town = () => TOWNS[S.town];
+const maxHearts = () => 5;
+const level = () => Math.floor(Math.sqrt(S.xp / 25)) + 1;
+const stage = () => S.town; // 0: English first · 1: German first + English · 2+: German, English on request
+const gl = (de, en) => (stage() <= 1 ? `${de} <small>${en}</small>` : de); // German label with English gloss early on
+
+// ---------------------------------------------------------------- audio
+let deVoice = null;
+function pickVoice() { try { const v = speechSynthesis.getVoices(); deVoice = v.find((x) => /^de(-|_)DE/i.test(x.lang)) || v.find((x) => /^de/i.test(x.lang)) || null; } catch (e) {} }
+try { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; } catch (e) {}
+const canSpeak = () => S.tts && typeof speechSynthesis !== "undefined";
+function speak(text, force) {
+  if ((!S.tts && !force) || !text) return;
+  text = String(text).replace(/<[^>]+>/g, "");
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = "de-DE"; if (deVoice) u.voice = deVoice; u.rate = 0.85; speechSynthesis.speak(u); } catch (e) {}
+}
+
+// ---------------------------------------------------------------- words & curriculum
+const wre = (tok) => new RegExp("(?<![\\wäöüÄÖÜß])" + tok.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\wäöüÄÖÜß])");
+const UML = { a: "ä", o: "ö", u: "ü", A: "Ä", O: "Ö", U: "Ü" };
+function umlaut(s) { const m = [...s.matchAll(/au|[aouAOU]/g)]; if (!m.length) return s; const l = m[m.length - 1]; const r = l[0] === "au" ? "äu" : UML[l[0]]; return s.slice(0, l.index) + r + s.slice(l.index + l[0].length); }
+function pools(t) {
+  if (t._p) return t._p;
+  const all = WORDS.filter((w) => t.lv.includes(w.l));
+  return (t._p = { all, nouns: all.filter((w) => w.g) });
+}
+// Each town has a fixed word order; only a small window of unlearned words is active at a time.
+const LV = { A1: 0, A2: 1, B1: 2 };
+function order(t) {
+  if (t._o) return t._o;
+  const start = (t.starter || []).map((k) => byWord.get(k)).filter(Boolean);
+  const seenW = new Set(start.map((w) => w.w));
+  // concrete nouns, verbs and adjectives with an example first; tiny function words (ab, da, es) later
+  const score = (w) => { const k = w.n || w.w; let s = k.length;
+    if (!w.x) s += 6; if (/\s/.test(k)) s += 5; if (/[.()\/…]/.test(w.w)) s += 8;
+    if (!w.g && !w.aux && k.length <= 3) s += 12; if (w.g || w.aux) s -= 1; return s; };
+  const rest = pools(t).all.filter((w) => byWord.get(w.w) === w && !seenW.has(w.w)).sort((a, b) => LV[a.l] - LV[b.l] || score(a) - score(b));
+  const out = [...start];
+  for (const lv of ["A1", "A2", "B1"]) { // interleave nouns, verbs and other words
+    const L = rest.filter((w) => w.l === lv), G = [L.filter((w) => w.g), L.filter((w) => w.aux), L.filter((w) => !w.g && !w.aux)];
+    const pat = [0, 1, 0, 2];
+    for (let i = 0; G.some((g) => g.length); i++) { const g = G[pat[i % 4]]; if (g.length) out.push(g.shift()); }
+  }
+  return (t._o = out);
+}
+const isLearned = (w) => { const e = S.book[w.w]; return !!e && e.c >= 2; };
+function windowWords(t) { const out = []; for (const w of order(t)) { if (!isLearned(w)) { out.push(w); if (out.length >= WINDOW) break; } } return out; }
+function learnedWords() { return Object.keys(S.book).filter((k) => byWord.has(k) && S.book[k].c >= 2).map((k) => byWord.get(k)); }
+function learnedIn(i) { return learnedWords().filter((w) => S.book[w.w].t === i); }
+function learningNow(t) { return windowWords(t).filter((w) => S.book[w.w]); }
+// wrong-answer options come from words the player has met, topped up with the next words of the curriculum
+function distPool(t) {
+  const seen = Object.keys(S.book).filter((k) => byWord.has(k)).map((k) => byWord.get(k));
+  const all = [...new Set([...seen, ...order(t).slice(0, 16)])], nouns = all.filter((w) => w.g);
+  return { all, nouns: nouns.length >= 6 ? nouns : pools(t).nouns };
+}
+const canPlural = (w) => !!(w.p && w.p !== w.n && /^[A-ZÄÖÜ][a-zäöüß]+$/.test(w.n));
+const canCloze = (w) => !!(w.g && w.x && (wre(w.n).test(w.x) || (w.p && wre(w.p).test(w.x))));
+const TYPE_OK = { meaning: () => true, reverse: () => true, listen: () => true, article: (w) => !!w.g, plural: canPlural, perfekt: (w) => !!(w.aux && w.pp), cloze: canCloze };
+const TYPE_MIN = { meaning: 4, reverse: 6, listen: 4, article: 4, plural: 4, perfekt: 3, cloze: 4 };
+const TYPE_WHAT = { meaning: ["Wörter", "words"], reverse: ["Wörter", "words"], listen: ["Wörter", "words"], article: ["Nomen", "nouns"], plural: ["Nomen mit Plural", "nouns with a plural"], perfekt: ["Verben", "verbs"], cloze: ["Nomen", "nouns"] };
+// question types become available city by city (the types used by the people of every city reached so far)
+function allowedTypes() { const s = new Set(["meaning", "reverse"]); TOWNS.slice(0, S.unlocked).forEach((t) => t.npcs.forEach((n) => s.add(n.type))); if (!canSpeak()) s.delete("listen"); return s; }
+function typesFor(w) { const a = allowedTypes(); return Object.keys(TYPE_OK).filter((k) => a.has(k) && TYPE_OK[k](w)); }
+
+function distinct(pool, n, key, not) {
+  const out = [], seen = new Set([not]);
+  for (let i = 0; i < 80 && out.length < n; i++) { const w = pick(pool); const k = key(w); if (!seen.has(k)) { seen.add(k); out.push(k); } }
+  return out;
+}
+function card(w) {
+  let extra = "";
+  if (w.g && w.p) extra = " · Plural: die " + w.p;
+  if (w.aux) extra = " · Perfekt: " + w.aux + " " + (w.w.startsWith("sich ") ? "sich " : "") + w.pp;
+  return `<div class="card"><div><b>${esc(w.w)}</b>${esc(extra)} <span class="gl">(${w.l})</span> — ${esc(w.e)}</div>${w.x ? `<div class="ex">${esc(w.x)}</div>` : ""}</div>`;
+}
+// every question carries a German line (de) and an English line (en); the language ramp decides which one leads
+function mk(type, w, P) {
+  if (type === "listen" && !canSpeak()) type = "meaning";
+  const q = { w, type };
+  if (type === "meaning") {
+    q.opts = shuffle([w.e, ...distinct(P.all, 3, (x) => x.e, w.e)]); q.ans = q.opts.indexOf(w.e); q.say = w.w;
+    q.de = `Was bedeutet <b>${esc(w.w)}</b>?`; q.en = `What does <b>${esc(w.w)}</b> mean?`;
+  } else if (type === "reverse") {
+    q.opts = shuffle([w.w, ...distinct(P.all, 3, (x) => x.w, w.w)]); q.ans = q.opts.indexOf(w.w); q.sayAfter = w.w;
+    q.de = `Wie sagt man <b>„${esc(w.e)}“</b> auf Deutsch?`; q.en = `How do you say <b>“${esc(w.e)}”</b> in German?`;
+  } else if (type === "listen") {
+    q.opts = shuffle([w.w, ...distinct(P.all, 3, (x) => x.w, w.w)]); q.ans = q.opts.indexOf(w.w); q.say = w.w; q.replay = true;
+    q.de = "Hör zu! Welches Wort hörst du?"; q.en = "Listen! Which word do you hear?";
+  } else if (type === "article") {
+    q.opts = ["der", "die", "das"]; q.ans = q.opts.indexOf(w.g); q.sayAfter = w.w;
+    q.de = `<b>___ ${esc(w.n)}</b> (${esc(w.e)})`; q.en = `Which article? <b>___ ${esc(w.n)}</b> (${esc(w.e)})`;
+  } else if (type === "plural") {
+    const n = w.n, u = umlaut(n);
+    let c = [n + "e", n + "en", n + "n", n + "er", n + "s", n, u + "e", u + "er", u, n.replace(/e$/, "") + "en"];
+    c = [...new Set(c)].filter((x) => x !== w.p && !/ee[nrs]?$|en(en|n)$|nn$|ern$/.test(x));
+    const raw = shuffle([w.p, ...shuffle(c).slice(0, 3)]);
+    q.opts = raw.map((x) => "die " + x); q.ans = raw.indexOf(w.p); q.sayAfter = "die " + w.p;
+    q.de = `Ein${w.g === "die" ? "e" : ""} ${esc(n)}, zwei …? <span class="gl">(${esc(w.e)})</span>`;
+    q.en = `Plural: one <b>${esc(w.g + " " + n)}</b>, two …? (${esc(w.e)})`;
+  } else if (type === "perfekt") {
+    const refl = w.w.startsWith("sich ");
+    const sent = `Gestern ___ ich ${refl ? "mich " : ""}${w.pp}.`;
+    q.opts = ["habe", "bin"]; q.ans = w.aux === "ist" ? 1 : 0; q.sayAfter = sent.replace("___", q.opts[q.ans]);
+    q.de = `<b>${esc(sent)}</b> <span class="gl">(${esc(w.w)} — ${esc(w.e)})</span>`;
+    q.en = `<b>${esc(sent)}</b><br>“habe” (haben) or “bin” (sein)? ${esc(w.w)} = ${esc(w.e)}`;
+  } else if (type === "cloze") {
+    const usePl = w.p && !wre(w.n).test(w.x), tok = usePl ? w.p : w.n;
+    q.opts = shuffle([tok, ...distinct(P.nouns, 3, usePl ? (x) => x.p || x.n : (x) => x.n, tok)]); q.ans = q.opts.indexOf(tok); q.sayAfter = w.x;
+    const sent = esc(w.x.replace(wre(tok), "_____"));
+    q.de = `${sent} <span class="gl">(${esc(w.e)})</span>`; q.en = `${sent}<br>Which word fills the gap? Hint: ${esc(w.e)}`;
+  }
+  return q;
+}
+
+// ---------------------------------------------------------------- spaced repetition
+function grade(w, ok) {
+  const now = Date.now();
+  const e = S.book[w.w] || { b: 0, c: 0, t: S.town, due: now };
+  e.c = (e.c || 0) + (ok ? 1 : 0);
+  e.b = ok ? Math.min(5, Math.max(2, e.b + 1)) : 1;
+  e.due = now + INTERVAL[e.b];
+  S.book[w.w] = e;
+  return e;
+}
+const byWord = new Map();
+function dueList() { const now = Date.now(); return Object.entries(S.book).filter(([k, e]) => e.c >= 2 && e.due <= now && byWord.has(k)).map(([k]) => byWord.get(k)); }
+function stampsIn(i) { return TOWNS[i].npcs.filter((_, j) => S.stamps[i + "-" + j]).length; }
+
+// ---------------------------------------------------------------- dialog engine
+let dlgResolve = null, dlgOpts = null;
+const dlg = $("#dlg");
+function whoLabel(who) {
+  if (!who) return "";
+  const head = Object.keys(WHO_EN).find((k) => who.startsWith(k));
+  return esc(who) + (head && stage() <= 1 ? ` <span class="gl">(${WHO_EN[head]})</span>` : "");
+}
+// de/en are HTML. force = always show the English (used for tips)
+function showDlg(who, de, en, extra, force) {
+  $("#who").innerHTML = whoLabel(who); $("#who").hidden = !who;
+  const st = stage(), sub = $("#sub"), enb = $("#enbtn");
+  enb.hidden = true; sub.hidden = false;
+  if (!en) { $("#txt").innerHTML = de; sub.innerHTML = ""; sub.hidden = true; }
+  else if (st === 0) { $("#txt").innerHTML = en; sub.innerHTML = `<span class="lang">DE</span>${de}`; }
+  else { $("#txt").innerHTML = de; sub.innerHTML = `<span class="lang">EN</span>${en}`; if (st >= 2 && !force && !S.alwaysEn) { sub.hidden = true; enb.hidden = false; } }
+  $("#extra").innerHTML = extra || "";
+  $("#opts").innerHTML = ""; dlg.hidden = false; dlg.scrollTop = 0;
+  $("#more").innerHTML = stage() === 0 ? "weiter <span class=\"gl\">(next)</span> ▸" : "weiter ▸";
+}
+function revealEn() { if (!$("#enbtn").hidden) { $("#sub").hidden = false; $("#enbtn").hidden = true; } }
+$("#enbtn").onclick = (e) => { e.stopPropagation(); revealEn(); };
+function say(who, de, en, extra, force) {
+  return new Promise((res) => {
+    showDlg(who, de, en, extra, force);
+    $("#more").hidden = false; dlgOpts = null;
+    dlgResolve = () => { dlgResolve = null; res(); };
+    $("#more").focus({ preventScroll: true });
+  });
+}
+async function tip(id) {
+  if (S.tips[id] || !TIPS[id]) return;
+  S.tips[id] = true; save();
+  await say("Tipp", TIPS[id][0], TIPS[id][1], "", true);
+}
+// labels: strings or [de, en]
+function choose(who, de, en, labels) {
+  return new Promise((res) => {
+    showDlg(who, de, en);
+    $("#more").hidden = true;
+    const box = $("#opts");
+    labels.forEach((l, i) => {
+      const [d, e] = Array.isArray(l) ? l : [l, ""];
+      const b = document.createElement("button");
+      b.innerHTML = `<span class="n">${i + 1}</span>${esc(d)}${e && stage() <= 1 ? `<span class="gl">${esc(e)}</span>` : ""}`;
+      b.onclick = () => { dlgOpts = null; res(i); }; box.appendChild(b);
+    });
+    dlgOpts = (i) => { if (box.children[i]) box.children[i].click(); };
+    box.children[0]?.focus({ preventScroll: true });
+  });
+}
+async function ask(who, q) {
+  await tip("t_" + q.type);
+  return new Promise((res) => {
+    showDlg(who, q.de, q.en, q.replay || q.say ? `<button class="tbtn replay" id="replay">▶ ${stage() === 0 ? "listen again" : "nochmal hören"}</button>` : "");
+    $("#more").hidden = true;
+    const rp = $("#replay"); if (rp) rp.onclick = (e) => { e.stopPropagation(); speak(q.say || q.w.w, true); };
+    if (q.say) speak(q.say);
+    const box = $("#opts");
+    q.opts.forEach((o, i) => {
+      const b = document.createElement("button");
+      b.innerHTML = `<span class="n">${i + 1}</span>${esc(o)}`;
+      b.onclick = () => {
+        const ok = i === q.ans;
+        [...box.children].forEach((c, j) => { c.disabled = true; if (j === q.ans) c.classList.add("ok"); else if (j === i) c.classList.add("no"); });
+        dlgOpts = null; $("#enbtn").hidden = true;
+        const s = $("#sub"); s.hidden = false;
+        s.innerHTML = ok ? `<span style="color:var(--good)">Richtig! ✓</span>` : `<span style="color:var(--bad)">Falsch ✗</span>`;
+        $("#extra").innerHTML = card(q.w);
+        if (q.sayAfter) speak(q.sayAfter); else if (!ok && q.say) speak(q.say);
+        $("#more").hidden = false; $("#more").focus({ preventScroll: true });
+        dlgResolve = () => { dlgResolve = null; res(ok); };
+      };
+      box.appendChild(b);
+    });
+    dlgOpts = (i) => { const c = box.children[i]; if (c && !c.disabled) c.click(); };
+    box.children[0]?.focus({ preventScroll: true });
+  });
+}
+const fill = (t) => t.replace(/\{name\}/g, esc(S.name || "Alex"));
+function askName() {
+  return new Promise((res) => {
+    showDlg("Schaffnerin", "Hallo! Ich heiße Anna. Wie heißt du?", "Hello! My name is Anna. What's your name?",
+      `<form class="namebox" id="nameForm"><input id="nameIn" maxlength="16" placeholder="Ich heiße …" autocomplete="off"><button class="tbtn">OK</button></form>`);
+    $("#more").hidden = true;
+    const f = $("#nameForm"), inp = $("#nameIn");
+    inp.addEventListener("keydown", (e) => e.stopPropagation());
+    f.onsubmit = (e) => { e.preventDefault(); S.name = inp.value.trim().slice(0, 16) || "Alex"; res(); };
+    inp.focus({ preventScroll: true });
+  });
+}
+const phrases = new Map(); // fixed answers from conversations become dictionary entries
+async function runChat(who, script) {
+  for (const st of script) {
+    if (st.s) { speak(fill(st.s)); await say(who, fill(st.s), fill(st.e)); continue; }
+    const labels = st.r.map(([d, e]) => [fill(d), fill(e)]);
+    const i = await new Promise((res) => {
+      showDlg("Du", "…", "What do you say?");
+      $("#more").hidden = true;
+      const box = $("#opts");
+      labels.forEach(([d, e], k) => {
+        const b = document.createElement("button");
+        b.innerHTML = `<span class="n">${k + 1}</span>${d}${stage() <= 1 ? `<span class="gl">${e}</span>` : ""}`;
+        b.onclick = () => { dlgOpts = null; res(k); }; box.appendChild(b);
+      });
+      dlgOpts = (k) => { if (box.children[k]) box.children[k].click(); };
+      box.children[0]?.focus({ preventScroll: true });
+    });
+    speak(labels[i][0]);
+    if (st.ok !== "any" && i !== st.ok) {
+      [...$("#opts").children].forEach((c, j) => { c.disabled = true; if (j === st.ok) c.classList.add("ok"); else if (j === i) c.classList.add("no"); });
+      $("#sub").hidden = false; $("#sub").innerHTML = `<span style="color:var(--bad)">Hm?</span> → ${labels[st.ok][0]}`;
+      await new Promise((r) => { $("#more").hidden = false; dlgResolve = () => { dlgResolve = null; r(); }; $("#more").focus({ preventScroll: true }); });
+    }
+    if (st.ok !== "any" && !/\{name\}/.test(st.r[st.ok][0])) { const w = phrases.get(st.r[st.ok][0]); if (w && i === st.ok && !isLearned(w)) { grade(w, true); grade(w, true); } }
+  }
+}
+function closeDlg() { if (dlg.contains(document.activeElement)) document.activeElement.blur(); dlg.hidden = true; dlgResolve = null; dlgOpts = null; }
+$("#more").onclick = () => dlgResolve && dlgResolve();
+dlg.addEventListener("click", (e) => { if (e.target.closest("button")) return; if (dlgResolve && !$("#more").hidden) dlgResolve(); });
+
+// ---------------------------------------------------------------- game flows
+async function run(fn) { if (mode !== "walk") return; mode = "dialog"; try { await fn(); } finally { closeDlg(); $("#battle").hidden = true; if (mode !== "book") mode = "walk"; save(); hud(); } }
+const effType = (n) => (n.type === "listen" && !canSpeak() ? "meaning" : n.type);
+function npcWords(type) {
+  const t = town(), L = learnedWords().filter(TYPE_OK[type]);
+  const here = L.filter((w) => S.book[w.w].t === S.town || t.lv.includes(w.l));
+  return here.length >= TYPE_MIN[type] ? here : L;
+}
+const npcReady = (n) => npcWords(effType(n)).length >= TYPE_MIN[effType(n)];
+const npcName = (n) => `${n.name} · ${n.role}` + (stage() <= 1 && n.roleEn !== n.role ? ` (${n.roleEn})` : "");
+async function talkNpc(i) {
+  const t = town(), n = t.npcs[i], key = S.town + "-" + i, type = effType(n);
+  n.face = { up: "down", down: "up", left: "right", right: "left" }[S.face];
+  if (!S.met[key] && CHATS[key]) { await runChat(npcName(n), CHATS[key]); S.met[key] = true; save(); hud(); }
+  else { speak(`Hallo, ${S.name}!`); await say(npcName(n), `Hallo, ${esc(S.name)}!`, `Hello, ${esc(S.name)}!`); }
+  if (!npcReady(n)) {
+    const have = npcWords(type).length, need = TYPE_MIN[type], [wd, we] = TYPE_WHAT[type];
+    await say(npcName(n), `Bis später! <span class="gl">${have}/${need} ${wd}</span>`, `See you later! Learn more ${we} first (${have}/${need}).`);
+    return afterEvents();
+  }
+  const had = S.stamps[key];
+  await say(npcName(n), esc(n.intro), n.introEn);
+  const words = shuffle(npcWords(type).slice()).slice(0, 3);
+  let score = 0;
+  for (let k = 0; k < words.length; k++) {
+    const q = mk(type, words[k], distPool(t));
+    const ok = await ask(`${n.name} · ${k + 1}/3`, q);
+    grade(q.w, ok); if (ok) { score++; S.xp += 5; } hud();
+  }
+  if (score >= 2) {
+    if (!had) { S.stamps[key] = true; hud(); await say(n.name, `${score}/3 — Super! Dein <b>Stempel</b>.`, `${score}/3 — Great! Your <b>stamp</b> (Stempel).`); }
+    else await say(n.name, `${score}/3 — Sehr gut!`, `${score}/3 — Very good!`);
+  } else await say(n.name, `${score}/3 — Noch einmal!`, `${score}/3 — Once more! You need 2 of 3.`);
+  await afterEvents();
+}
+
+async function rest() {
+  const due = dueList().length;
+  const c = await choose("Gasthaus", "Guten Abend! Was möchtest du?", "Good evening! What would you like?",
+    [["Schlafen", "sleep (♥)"], [`Wiederholen (${due})`, `review (${due})`], ["Tschüss!", "bye!"]]);
+  if (c === 0) { S.hearts = maxHearts(); hud(); await say("Gasthaus", "Gute Nacht! … Guten Morgen!", "Good night! … Good morning!"); }
+  if (c === 1) {
+    const list = shuffle(dueList()).slice(0, 8);
+    if (!list.length) return say("Gasthaus", "Heute nicht.", "Nothing to review right now.");
+    let ok = 0;
+    for (let k = 0; k < list.length; k++) {
+      const w = list[k], q = mk(pick(typesFor(w)), w, distPool(town()));
+      const r = await ask(`Wiederholung ${k + 1}/${list.length}`, q); grade(w, r); if (r) { ok++; S.xp += 3; } hud();
+    }
+    await say("Gasthaus", `Fertig: ${ok}/${list.length} richtig.`, `Done: ${ok} of ${list.length} correct.`);
+  }
+}
+
+async function station() {
+  const t = town(), st = stampsIn(S.town), learnedHere = learnedIn(S.town), wc = learnedHere.length, next = S.town + 1;
+  if (next < TOWNS.length && S.unlocked <= next) {
+    if (st < STAMPS_NEEDED || wc < t.need) {
+      await say("Schaffnerin", `Nach <b>${TOWNS[next].name}</b>? Stempel ${st}/${STAMPS_NEEDED} · Wörter ${wc}/${t.need}`,
+        `To <b>${TOWNS[next].name}</b>? You need stamps ${st}/${STAMPS_NEEDED} and words ${wc}/${t.need}.`);
+      return travelMenu();
+    }
+    await say("Schaffnerin", `Sehr gut! Eine kleine Prüfung: 4 von 5.`, `Very good! A small exam: get 4 of 5 right.`);
+    let ok = 0; const exam = shuffle(learnedHere.slice()).slice(0, 5);
+    for (let k = 0; k < 5; k++) { const q = mk(pick(typesFor(exam[k])), exam[k], distPool(t)); const r = await ask(`Prüfung ${k + 1}/5`, q); grade(q.w, r); if (r) { ok++; S.xp += 8; } hud(); }
+    if (ok < 4) return say("Schaffnerin", `${ok}/5. Leider nicht. Bis später!`, `${ok}/5. Not this time. Come back later!`);
+    S.unlocked = next + 1; S.xp += 30;
+    await say("Schaffnerin", `${ok}/5 — Bestanden! Gute Reise!`, `${ok}/5 — Passed! Have a good trip!`);
+    return travel(next);
+  }
+  if (next >= TOWNS.length && !S.finished) {
+    if (st >= STAMPS_NEEDED && wc >= t.need) {
+      S.finished = true; S.xp += 50;
+      await say("Schaffnerin", "Herzlichen Glückwunsch! Du hast es geschafft!", "Congratulations! You made it!");
+    } else {
+      await say("Schaffnerin", `Letzte Station! Stempel ${st}/${STAMPS_NEEDED} · Wörter ${wc}/${t.need}`, `Last stop! Stamps ${st}/${STAMPS_NEEDED} · words ${wc}/${t.need}`);
+    }
+  }
+  return travelMenu();
+}
+async function travelMenu() {
+  const opts = TOWNS.slice(0, S.unlocked).map((t, i) => (i === S.town ? [`Hier bleiben`, "stay here"] : [`Nach ${t.name}`, `to ${t.name}`]));
+  if (opts.length < 2) return;
+  const c = await choose("Schaffnerin", "Wohin möchtest du fahren?", "Where would you like to go?", opts);
+  if (c !== S.town) return travel(c);
+}
+async function travel(i) {
+  closeDlg();
+  const f = $("#fade");
+  f.innerHTML = `<div class="ticket"><div>FAHRKARTE · 2. Klasse</div><div class="big">${esc(town().name)} → ${esc(TOWNS[i].name)}</div><div>Wortschatz ${TOWNS[i].lv.join("/")}</div></div>`;
+  f.hidden = false;
+  await new Promise((r) => setTimeout(r, 1700));
+  S.town = i; [S.x, S.y] = TOWNS[i].start; S.face = "down"; P.px = S.x * 16; P.py = S.y * 16; P.moving = 0;
+  f.hidden = true; hud(); save();
+  await say(TOWNS[i].name, `Willkommen in ${TOWNS[i].name}!`, `Welcome to ${TOWNS[i].name}!`);
+  await tip("town" + i);
+}
+
+function pickEncounter() {
+  const t = town(), due = dueList();
+  if (due.length && Math.random() < 0.3) return { w: pick(due), kind: "review" };
+  const win = windowWords(t), fresh = win.filter((w) => !S.book[w.w]), learning = win.filter((w) => S.book[w.w]);
+  // introduce a new word only when fewer than two are still being learned
+  if (fresh.length && (learning.length < 2 || (learning.length < 3 && Math.random() < 0.25))) return { w: fresh[0], kind: "new" };
+  if (learning.length) return { w: pick(learning), kind: "learn" };
+  const L = learnedIn(S.town); if (L.length) return { w: pick(L), kind: "review" };
+  return { w: fresh[0] || pick(order(t)), kind: "new" };
+}
+async function encounter() {
+  const { w, kind } = pickEncounter(), t = town();
+  const e0 = S.book[w.w];
+  $("#battle").hidden = false;
+  $("#ghostTag").innerHTML = kind === "new" ? gl("neuer Wortgeist", "new word") : kind === "learn" ? gl("Wortgeist", "still learning") : gl(`Wortgeist · Box ${e0.b}`, "review");
+  let type;
+  if (kind === "new") {
+    await tip("new");
+    speak(w.w);
+    await say("Neues Wort!", `<b>${esc(w.w)}</b> — ${esc(w.e)}`, `<b>${esc(w.w)}</b> = ${esc(w.e)}`, card(w) + `<button class="tbtn replay" id="replay">▶ ${stage() === 0 ? "listen" : "hören"}</button>`);
+    if (w.g) await tip("noun");
+    if (w.aux) await tip("verb");
+    if (/[äöüßÄÖÜ]/.test(w.w)) await tip("umlaut");
+    type = "meaning";
+  } else if (kind === "learn") {
+    type = e0.c === 0 ? "meaning" : "reverse";
+  } else { await tip("review"); type = pick(typesFor(w)); }
+  if (kind !== "new") {
+    const shown = type === "article" || type === "plural" ? w.n : type === "reverse" || type === "listen" || type === "perfekt" || type === "cloze" ? "?" : w.w;
+    await say("", `Ein Wortgeist erscheint: <b>${esc(shown)}</b>`, `A word ghost: <b>${esc(shown)}</b>`);
+  }
+  const q = mk(type, w, distPool(t));
+  const ok = await ask("Wortgeist", q);
+  const before = isLearned(w);
+  const e = grade(w, ok);
+  if (ok) {
+    S.xp += kind === "new" ? 5 : 10; ghostCaught = true; hud();
+    if (!before && e.c >= 2) {
+      const nxt = windowWords(t).some((x) => !S.book[x.w]);
+      await say("", `<b>${esc(w.w)}</b> ✓ gelernt!`, `<b>${esc(w.w)}</b> ✓ learned!`);
+    } else if (kind === "new") await say("", `Gefangen! <b>${esc(w.w)}</b>`, `Caught! <b>${esc(w.w)}</b> (1 more to learn it)`);
+    else if (kind === "learn") await say("", "Richtig!", "Correct!");
+    else await say("", "Richtig! +10 XP", "Correct! +10 XP");
+  } else if (kind === "new") {
+    await say("", "Kein Problem! Bis gleich.", "No problem! It'll be back soon.");
+  } else {
+    S.hearts--; hud();
+    if (S.hearts <= 0) {
+      await say("", "Du bist müde… Gute Nacht!", "You're tired… good night!");
+      S.hearts = maxHearts(); [S.x, S.y] = t.start; P.px = S.x * 16; P.py = S.y * 16;
+    } else { await say("", "Weg! Er kommt wieder.", "It escaped. It'll be back."); await tip("heart"); }
+  }
+  ghostCaught = false; P.safe = 2;
+  await afterEvents();
+}
+// tips that depend on progress: a person's task opened, or the player is ready for the station
+async function afterEvents() {
+  const t = town();
+  if (t.npcs.some((n, i) => !S.stamps[S.town + "-" + i] && npcReady(n))) await tip("npc");
+  if (S.unlocked <= S.town + 1 && S.town + 1 < TOWNS.length && stampsIn(S.town) >= STAMPS_NEEDED && learnedIn(S.town).length >= t.need) await tip("station");
+}
+
+// ---------------------------------------------------------------- rendering
+const cv = $("#game"), ctx = cv.getContext("2d");
+ctx.imageSmoothingEnabled = false;
+const VW = 15, VH = 10, T = 16;
+function h(x, y) { let n = x * 374761393 + y * 668265263; n = (n ^ (n >> 13)) * 1274126177; return ((n ^ (n >> 16)) >>> 0) % 100; }
+function R(x, y, w, hh, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, hh); }
+function grass(px, py, x, y, dark) {
+  R(px, py, T, T, dark ? "#3f7d3c" : "#58a04a");
+  const k = h(x, y);
+  ctx.fillStyle = dark ? "#356b33" : "#4b8f40";
+  ctx.fillRect(px + (k % 13), py + ((k * 7) % 13), 1, 2); ctx.fillRect(px + ((k * 3) % 14), py + ((k * 11) % 14), 1, 2);
+}
+function tile(c, px, py, x, y, map) {
+  const t = town();
+  switch (c) {
+    case ".": grass(px, py, x, y); break;
+    case ",": R(px, py, T, T, "#d8c08a"); { const k = h(x, y); R(px + (k % 14), py + ((k * 5) % 14), 2, 1, "#c4a874"); R(px + ((k * 9) % 14), py + ((k * 3) % 14), 1, 1, "#b89a66"); } break;
+    case "f": grass(px, py, x, y); [[3, 4, "#f2d14e"], [10, 9, "#e57c86"], [6, 12, "#ffffff"], [12, 3, "#e57c86"]].forEach(([a, b, col]) => { R(px + a, py + b, 2, 2, col); R(px + a, py + b + 2, 1, 2, "#2f6b2a"); }); break;
+    case "\"": {
+      grass(px, py, x, y, true);
+      const sw = Math.sin((frame / 20) + x * 0.7 + y) > 0.3 ? 1 : 0;
+      ctx.fillStyle = "#2a5a28";
+      for (const [a, b] of [[2, 6], [8, 3], [11, 10], [4, 12]]) { ctx.fillRect(px + a + sw, py + b, 1, 4); ctx.fillRect(px + a + 2 + sw, py + b - 1, 1, 5); ctx.fillRect(px + a + 4 + sw, py + b + 1, 1, 3); }
+      break;
+    }
+    case "#": grass(px, py, x, y); R(px + 6, py + 11, 4, 5, "#6b4a2a"); R(px + 1, py + 2, 14, 10, "#2e6b34"); R(px + 3, py, 10, 13, "#2e6b34"); R(px + 4, py + 2, 4, 3, "#3f8a44"); R(px + 2, py + 10, 12, 2, "#24572a"); break;
+    case "~": { R(px, py, T, T, "#2f6f9e"); const o = (frame >> 4) % 8; R(px + ((o + h(x, y)) % 12), py + 4, 4, 1, "#5d9cc8"); R(px + ((o * 2 + h(y, x)) % 12), py + 11, 3, 1, "#5d9cc8"); break; }
+    case "=": R(px, py, T, T, "#2f6f9e"); for (let i = 0; i < 4; i++) R(px, py + i * 4, T, 3, "#8a6a42"); R(px, py, T, 1, "#5a4228"); R(px, py + 15, T, 1, "#5a4228"); break;
+    case "R": { const above = map[y - 1] && map[y - 1][x] === "R"; R(px, py, T, T, t.roof); ctx.fillStyle = "rgba(0,0,0,.18)"; for (let i = 3; i < T; i += 4) ctx.fillRect(px, py + i, T, 1); if (!above) R(px, py, T, 2, "rgba(255,255,255,.18)"); break; }
+    case "W": R(px, py, T, T, "#e6dcc4"); R(px, py + 14, T, 2, "#b8ab8e"); if (h(x, y) % 3 !== 0) { R(px + 4, py + 4, 8, 7, "#5a7a96"); R(px + 7, py + 4, 1, 7, "#e6dcc4"); R(px + 4, py + 7, 8, 1, "#e6dcc4"); } break;
+    case "D": case "I": R(px, py, T, T, "#e6dcc4"); R(px + 4, py + 4, 8, 12, "#7a4e2c"); R(px + 10, py + 10, 1, 1, "#f2c14e"); if (c === "I") { R(px + 1, py + 1, 14, 3, "#1b2a35"); ctx.fillStyle = "#f2c14e"; ctx.fillRect(px + 3, py + 2, 10, 1); R(px + 13, py + 6, 2, 3, "#f2c14e"); } break;
+    case "T": { const L = map[y][x - 1] !== "T"; R(px, py, T, T, "#8a3b32"); for (let i = 0; i < T; i += 4) R(px, py + i, T, 1, "#6e2e27"); R(px, py, T, 4, "#1b2a35"); if (L) { R(px + 4, py + 6, 8, 8, "#e9efe6"); R(px + 7, py + 7, 1, 4, "#1b1b1b"); R(px + 8, py + 10, 3, 1, "#1b1b1b"); } else { R(px + 2, py + 6, 12, 10, "#3a2a20"); R(px + 2, py + 6, 12, 1, "#f2c14e"); } break; }
+    case "s": grass(px, py, x, y); R(px + 7, py + 9, 2, 7, "#6b4a2a"); R(px + 2, py + 3, 12, 7, "#a07a4a"); R(px + 4, py + 5, 8, 1, "#5a4228"); R(px + 4, py + 7, 6, 1, "#5a4228"); break;
+    case "C": { R(px, py, T, T, "#4c4f57"); for (let i = 2; i < T; i += 5) R(px + i, py, 1, T, "#3a3c42"); const top = map[y - 1][x] !== "C"; if (top) { grass(px, py, x, y); R(px + 5, py + 2, 6, 14, "#4c4f57"); R(px + 7, py, 2, 2, "#4c4f57"); } else { R(px + 6, py + 4, 4, 8, "#2b2d33"); R(px + 7, py + 3, 2, 1, "#2b2d33"); } break; }
+    case "M": { grass(px, py, x, y); const top = map[y - 1][x] !== "M", L = map[y][x - 1] !== "M"; const cx = L ? 13 : -3; if (top) { R(px + cx, py, 6, 16, "#b8bec6"); } else { R(px + cx - 4, py + 2, 14, 10, "#a9b0b8"); R(px + cx - 2, py + 1, 10, 12, "#a9b0b8"); R(px + cx - 2, py + 6, 10, 2, "#d04f4f"); R(px + cx + 1, py + 12, 4, 4, "#b8bec6"); } break; }
+    case "^": { R(px, py, T, T, "#7fa0b8"); ctx.fillStyle = "#56708a"; ctx.beginPath(); ctx.moveTo(px - 2, py + T); ctx.lineTo(px + 8, py + 1 + (h(x, y) % 4)); ctx.lineTo(px + 18, py + T); ctx.fill(); ctx.fillStyle = "#eef3f6"; ctx.beginPath(); ctx.moveTo(px + 5, py + 6); ctx.lineTo(px + 8, py + 1 + (h(x, y) % 4)); ctx.lineTo(px + 11, py + 6); ctx.fill(); break; }
+    case "b": grass(px, py, x, y); R(px + 1, py + 4, 14, 8, "#9a7448"); for (let i = 0; i < 14; i += 4) R(px + 1 + i, py + 4, 2, 8, "#ffffff"); R(px + 2, py + 12, 2, 4, "#6b4a2a"); R(px + 12, py + 12, 2, 4, "#6b4a2a"); break;
+    default: R(px, py, T, T, "#203038");
+  }
+}
+function person(px, py, face, shirt, hair, bob) {
+  const y = py + (bob ? 1 : 0);
+  R(px + 4, y + 15, 8, 1, "rgba(0,0,0,.25)");
+  R(px + 5, y + 12, 2, 3, "#2b2f45"); R(px + 9, y + 12, 2, 3, "#2b2f45");
+  R(px + 4, y + 7, 8, 6, shirt);
+  R(px + 5, y + 2, 6, 6, "#e9b98f");
+  R(px + 5, y + 1, 6, 2, hair);
+  if (face === "up") R(px + 5, y + 2, 6, 5, hair);
+  else if (face === "left") { R(px + 9, y + 2, 2, 4, hair); R(px + 6, y + 4, 1, 1, "#1b1b1b"); }
+  else if (face === "right") { R(px + 5, y + 2, 2, 4, hair); R(px + 9, y + 4, 1, 1, "#1b1b1b"); }
+  else { R(px + 6, y + 4, 1, 1, "#1b1b1b"); R(px + 9, y + 4, 1, 1, "#1b1b1b"); }
+}
+let readyCache = { f: -1, v: [] };
+function draw() {
+  const t = town(), map = t.map;
+  const W = map[0].length, H = map.length;
+  let cx = P.px + 8 - (VW * T) / 2, cy = P.py + 8 - (VH * T) / 2;
+  cx = Math.max(0, Math.min(W * T - VW * T, cx)); cy = Math.max(0, Math.min(H * T - VH * T, cy));
+  cx = Math.round(cx); cy = Math.round(cy);
+  const x0 = Math.floor(cx / T), y0 = Math.floor(cy / T);
+  for (let y = y0; y <= y0 + VH && y < H; y++) for (let x = x0; x <= x0 + VW && x < W; x++) tile(map[y][x], x * T - cx, y * T - cy, x, y, map);
+  if (frame - readyCache.f > 30) readyCache = { f: frame, v: t.npcs.map((n, i) => !S.stamps[S.town + "-" + i] && npcReady(n)) };
+  const actors = t.npcs.map((n, i) => ({ y: n.y * T, d: () => {
+    person(n.x * T - cx, n.y * T - cy, n.face || "down", n.shirt, n.hair, ((frame >> 5) + i) % 2);
+    if (readyCache.v[i]) { const bx = n.x * T - cx + 7, by = n.y * T - cy - 6 - ((frame >> 4) % 2); R(bx, by, 2, 4, "#f2c14e"); R(bx, by + 5, 2, 2, "#f2c14e"); }
+  } }));
+  actors.push({ y: P.py, d: () => {
+    const inGrass = !P.moving && map[S.y][S.x] === "\"";
+    person(P.px - cx, P.py - cy, S.face, "#f2c14e", "#3a2a1a", P.moving && (frame >> 3) % 2);
+    if (inGrass) { ctx.fillStyle = "#2a5a28"; for (const a of [3, 6, 9, 12]) ctx.fillRect(P.px - cx + a, P.py - cy + 12, 1, 4); }
+  } });
+  actors.sort((a, b) => a.y - b.y).forEach((a) => a.d());
+}
+const gctx = $("#ghost").getContext("2d");
+let ghostCaught = false;
+function drawGhost() {
+  gctx.clearRect(0, 0, 32, 32);
+  const b = Math.round(Math.sin(frame / 12) * 1.5);
+  gctx.fillStyle = "rgba(0,0,0,.25)"; gctx.fillRect(9, 29, 14, 2);
+  gctx.fillStyle = ghostCaught ? "#f2c14e" : "#dfe8ef";
+  gctx.fillRect(10, 6 + b, 12, 2); gctx.fillRect(8, 8 + b, 16, 14); gctx.fillRect(7, 11 + b, 18, 10);
+  for (let i = 0; i < 4; i++) gctx.fillRect(8 + i * 4 + ((frame >> 3) % 2), 22 + b, 3, 3 + (i % 2));
+  gctx.fillStyle = "#1b2a35"; gctx.fillRect(12, 12 + b, 2, 3); gctx.fillRect(18, 12 + b, 2, 3); gctx.fillRect(14, 17 + b, 4, 1);
+  gctx.fillStyle = "#f2c14e"; gctx.font = "bold 7px monospace"; gctx.fillText("Ä", 2, 8 - b); gctx.fillText("ß", 25, 10 + b);
+}
+
+// ---------------------------------------------------------------- movement & input
+const held = new Set();
+const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+function blocked(x, y) {
+  const m = town().map; if (!m[y] || !WALK.has(m[y][x])) return true;
+  return town().npcs.some((n) => n.x === x && n.y === y);
+}
+function step() {
+  if (mode !== "walk") return;
+  if (P.moving) {
+    P.moving--; P.px = P.tx * 16 - ((P.tx - P.fx) * 16 * P.moving) / 8; P.py = P.ty * 16 - ((P.ty - P.fy) * 16 * P.moving) / 8;
+    if (!P.moving) arrive();
+    return;
+  }
+  const d = [...held].pop(); if (!d) return;
+  S.face = d; const [dx, dy] = DIRS[d];
+  if (blocked(S.x + dx, S.y + dy)) return;
+  P.fx = S.x; P.fy = S.y; S.x += dx; S.y += dy; P.tx = S.x; P.ty = S.y; P.moving = 8;
+}
+function arrive() {
+  if (P.safe > 0) { P.safe--; return; }
+  if (town().map[S.y][S.x] === "\"" && Math.random() < 0.16) { held.clear(); run(encounter); }
+}
+function interact() {
+  if (mode !== "walk" || P.moving) return;
+  const [dx, dy] = DIRS[S.face], x = S.x + dx, y = S.y + dy, t = town();
+  const ni = t.npcs.findIndex((n) => n.x === x && n.y === y);
+  if (ni >= 0) return run(() => talkNpc(ni));
+  const c = t.map[y] && t.map[y][x];
+  if (c === "T") return run(station);
+  if (c === "I") return run(rest);
+  if (c === "s") return run(() => say("Schild", esc(t.sign) + `<br><span class="gl">Stempel ${stampsIn(S.town)}/${STAMPS_NEEDED} · gelernt ${learnedIn(S.town).length}/${t.need}</span>`,
+    esc(t.signEn) + `<br><span class="gl">Stamps ${stampsIn(S.town)}/${STAMPS_NEEDED} · words learned ${learnedIn(S.town).length}/${t.need}</span>`));
+  if (c === "D") return run(() => say("", "Die Tür ist zu.", "The door is closed."));
+  if (c === "~") return run(() => say("", "Das Wasser ist kalt!", "The water is cold!"));
+}
+const KEYMAP = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right", W: "up", S: "down", A: "left", D: "right" };
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") { if (e.key === "Escape") closeBook(); return; }
+  if (mode === "book") { if (e.key === "Escape" || e.key === "b" || e.key === "B") { closeBook(); e.preventDefault(); } return; }
+  if (!dlg.hidden) {
+    if (e.key === "h" || e.key === "H") { revealEn(); return; }
+    if ((e.key === " " || e.key === "Enter") && dlg.contains(document.activeElement)) return; // native button click
+    if (/^[1-4]$/.test(e.key) && dlgOpts) { dlgOpts(+e.key - 1); e.preventDefault(); return; }
+    if ((e.key === " " || e.key === "Enter") && dlgResolve && !$("#more").hidden) { dlgResolve(); e.preventDefault(); return; }
+    if (e.key.startsWith("Arrow")) {
+      const bs = [...$("#opts").children].filter((b) => !b.disabled); const i = bs.indexOf(document.activeElement);
+      if (bs.length) { const n = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1; bs[(i + n + bs.length) % bs.length].focus(); e.preventDefault(); }
+    }
+    return;
+  }
+  if (KEYMAP[e.key]) { held.delete(KEYMAP[e.key]); held.add(KEYMAP[e.key]); e.preventDefault(); return; }
+  if (e.key === " " || e.key === "Enter" || e.key === "e") { interact(); e.preventDefault(); return; }
+  if (e.key === "b" || e.key === "B") openBook();
+});
+document.addEventListener("keyup", (e) => { if (KEYMAP[e.key]) held.delete(KEYMAP[e.key]); });
+window.addEventListener("blur", () => held.clear());
+document.querySelectorAll(".dpad button").forEach((b) => {
+  const d = b.dataset.d;
+  b.addEventListener("pointerdown", (e) => { e.preventDefault(); held.add(d); b.setPointerCapture?.(e.pointerId); });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach((ev) => b.addEventListener(ev, () => held.delete(d)));
+});
+$("#abtn").addEventListener("click", () => { if (!dlg.hidden) { if (dlgResolve && !$("#more").hidden) dlgResolve(); } else interact(); });
+$("#game").addEventListener("click", (e) => {
+  if (mode !== "walk" || P.moving) return;
+  // tap next to the player to face and interact in that direction
+  const r = cv.getBoundingClientRect(), sx = (e.clientX - r.left) / r.width * 240, sy = (e.clientY - r.top) / r.height * 160;
+  const map = town().map, W = map[0].length * 16, H = map.length * 16;
+  const cx = Math.round(Math.max(0, Math.min(W - 240, P.px + 8 - 120))), cy = Math.round(Math.max(0, Math.min(H - 160, P.py + 8 - 80)));
+  const dx = sx + cx - (P.px + 8), dy = sy + cy - (P.py + 8);
+  if (Math.abs(dx) < 24 && Math.abs(dy) < 24) { S.face = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"); interact(); }
+});
+
+// ---------------------------------------------------------------- HUD, book, toggles
+function hud() {
+  const hs = Array.from({ length: maxHearts() }, (_, i) => `<span class="${i < S.hearts ? "" : "gone"}">♥</span>`).join("");
+  const lv = level(), lo = 25 * (lv - 1) ** 2, hi = 25 * lv ** 2, pct = Math.round(((S.xp - lo) / (hi - lo)) * 100);
+  $("#hud").innerHTML = `<span class="hearts" aria-label="hearts ${S.hearts}">${hs}</span>
+    <span><span class="k">Lv</span>${lv}<span class="xpbar"><i style="width:${pct}%"></i></span></span>
+    <span><span class="k">${gl("Stempel", "stamps")}</span>${stampsIn(S.town)}/${STAMPS_NEEDED}</span>
+    <span><span class="k">${gl("Gelernt", "learned")}</span>${learnedIn(S.town).length}/${town().need}</span>
+    <span><span class="k">${gl("Neu", "learning")}</span>${learningNow(town()).length}</span>
+    <span><span class="k">${gl("Fällig", "to review")}</span>${dueList().length}</span>`;
+  $("#route").innerHTML = TOWNS.map((t, i) => `<span class="${i === S.town ? "here" : i < S.unlocked ? "on" : ""}">${i < S.unlocked ? esc(t.name) : "???"}</span>`).join("<span>→</span>");
+  $("#bHint").setAttribute("aria-pressed", S.alwaysEn); $("#bTts").setAttribute("aria-pressed", S.tts);
+  $("#bBook").innerHTML = stage() <= 1 ? "Wörterbuch <span class=\"gl\">dictionary</span>" : "Wörterbuch";
+  $("#bookTitle").innerHTML = gl("Wörterbuch", "dictionary");
+  $("#bClose").innerHTML = stage() <= 1 ? "Schließen <span class=\"gl\">close</span>" : "Schließen";
+}
+function openBook() {
+  if (mode !== "walk") return; mode = "book"; $("#book").hidden = false; renderBook(); $("#q").value = ""; $("#q").focus({ preventScroll: true });
+}
+function closeBook() { $("#book").hidden = true; mode = "walk"; }
+function renderBook() {
+  const q = $("#q").value.trim().toLowerCase(), now = Date.now();
+  const rows = Object.entries(S.book).filter(([k]) => byWord.has(k)).map(([k, e]) => ({ w: byWord.get(k), e }))
+    .filter((r) => !q || r.w.w.toLowerCase().includes(q) || r.w.e.toLowerCase().includes(q))
+    .sort((a, b) => ((a.e.c >= 2) - (b.e.c >= 2)) || ((b.e.due <= now && b.e.c >= 2) - (a.e.due <= now && a.e.c >= 2)) || (a.e.b - b.e.b));
+  const all = Object.values(S.book), mastered = all.filter((e) => e.c >= 2 && e.b >= 4).length;
+  $("#bstats").innerHTML = `${all.filter((e) => e.c >= 2).length} ${gl("gelernt", "learned")} · ${all.filter((e) => e.c < 2).length} ${gl("neu", "learning")} · ${mastered} ${gl("sicher", "solid")} · ${dueList().length} ${gl("fällig", "to review")}`;
+  $("#blist").innerHTML = rows.length ? rows.slice(0, 300).map(({ w, e }) => `<li><span class="chip ${w.g || ""}" title="${w.g || ""}"></span>
+      <div style="min-width:0"><div class="w">${esc(w.w)}${w.p ? ` <span class="e">· Pl. ${esc(w.p)}</span>` : ""}${w.aux ? ` <span class="e">· ${esc(w.aux + " " + w.pp)}</span>` : ""}</div><div class="e">${esc(w.e)}${e.c >= 2 && e.due <= now ? ' · <span style="color:var(--ticket)">fällig</span>' : ""}</div></div>
+      ${e.c >= 2 ? `<span class="pips">${[1, 2, 3, 4, 5].map((i) => `<span class="${i <= e.b ? "" : "off"}">■</span>`).join("")}</span>` : `<span class="pips">${e.c}/2</span>`}
+      <button class="say" data-say="${esc(w.w)}" aria-label="listen">▶</button></li>`).join("")
+    : `<li><div></div><div class="e">Empty for now. Walk through the tall dark grass to meet your first words.<br>Noch leer. Lauf durch das hohe Gras.</div></li>`;
+}
+$("#blist").addEventListener("click", (e) => { const b = e.target.closest("[data-say]"); if (b) speak(b.dataset.say, true); });
+$("#q").addEventListener("input", renderBook);
+$("#bBook").onclick = () => (mode === "book" ? closeBook() : openBook());
+$("#bClose").onclick = closeBook;
+$("#bHint").onclick = () => { S.alwaysEn = !S.alwaysEn; hud(); save(); if (S.alwaysEn) revealEn(); };
+$("#bTts").onclick = () => { S.tts = !S.tts; hud(); save(); if (!S.tts) try { speechSynthesis.cancel(); } catch (e) {} };
+dlg.addEventListener("click", (e) => { if (e.target.id === "replay") return; });
+
+// ---------------------------------------------------------------- loop & boot
+function loop() { frame++; step(); draw(); if (!$("#battle").hidden) drawGhost(); requestAnimationFrame(loop); }
+window.claude?.hot?.snapshot?.(() => S);
+async function start(data) {
+  try { const r = await fetch("words.json"); WORDS = await r.json(); }
+  catch (e) { $("#screen").innerHTML = `<div class="err">The word list (words.json) could not be loaded. Please reload the page.</div>`; return; }
+  WORDS.forEach((w) => { if (!byWord.has(w.w)) byWord.set(w.w, w); });
+  const saved = (data && data.town !== undefined ? Object.assign(fresh(), data) : null) || load();
+  if (saved) S = saved;
+  for (const e of Object.values(S.book)) if (e.c === undefined) e.c = e.b >= 2 ? 2 : 0; // older saves
+  if (!S.tips) S.tips = {};
+  if (!S.met) S.met = {};
+  if (!S.name) S.seenIntro = false;
+  // conversation phrases become dictionary entries (A1 in Hamburg/Köln, then A2, B1)
+  for (const [key, script] of Object.entries(CHATS)) for (const st of script) if (st.r && st.ok !== "any" && !/\{name\}/.test(st.r[st.ok][0])) {
+    const [d, e] = st.r[st.ok], ti = +key[0];
+    if (!byWord.has(d)) { const w = { w: d, e, l: ["A1", "A1", "A2", "B1"][ti], ph: true }; byWord.set(d, w); phrases.set(d, w); }
+  }
+  P.px = S.x * 16; P.py = S.y * 16;
+  hud(); requestAnimationFrame(loop);
+  mode = "walk";
+  if (!S.seenIntro) {
+    run(async () => {
+      await askName();
+      speak(`Hallo, ${S.name}!`);
+      await say("Schaffnerin", `Hallo, ${esc(S.name)}! Willkommen in Hamburg!`, `Hello, ${esc(S.name)}! Welcome to Hamburg!`);
+      await say("Schaffnerin", "Im hohen Gras gibt es Wörter. Viel Spaß!", "There are words in the tall grass. Have fun!");
+      S.seenIntro = true;
+    });
+  }
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
+
+</html>
